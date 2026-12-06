@@ -1,0 +1,38 @@
+{
+  "name": "techaura",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TECH AURA – AI Business Operating System monorepo",
+  "workspaces": [
+    "apps/web",
+    "packages/types",
+    "packages/config",
+    "packages/ui",
+    "packages/ai-sdk"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace=@techaura/web run dev",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:ts": "npm run test --workspaces --if-present",
+    "test:py": "pytest apps/api apps/worker packages/ai-engine",
+    "clean": "node -e \"const fs=require('fs'); for (const p of ['apps/web/.next','packages/types/dist','packages/config/dist','packages/ui/dist','packages/ai-sdk/dist']) fs.rmSync(p,{recursive:true,force:true});\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "eslint": "^9.25.0",
+    "eslint-config-prettier": "^10.1.2",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules
+.next
+dist
+build
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+coverage
+package-lock.json
+*.tsbuildinfo
+next-env.d.ts

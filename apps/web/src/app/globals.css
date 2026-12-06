@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --bg-midnight: #050a18;
+  --bg-surface: #0b132b;
+  --bg-elevated: #111c3a;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --accent-blue: #3b82f6;
+  --accent-violet: #8b5cf6;
+  --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: var(--bg-midnight);
+  color: #e2e8f0;
+  font-family: var(--font-sans);
+  scroll-behavior: smooth;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+}
+
+.aura-glass {
+  background: linear-gradient(145deg, rgba(15, 25, 52, 0.78), rgba(8, 14, 32, 0.72));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow:
+    0 12px 32px -12px rgba(2, 6, 23, 0.8),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+.aura-grid-bg {
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(59, 130, 246, 0.16), transparent 45%),
+    radial-gradient(circle at 85% 10%, rgba(139, 92, 246, 0.14), transparent 40%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    48px 48px,
+    48px 48px;
+}
+
+.aura-glow-blue {
+  box-shadow: 0 0 28px -6px rgba(59, 130, 246, 0.45);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 0.6);
+}
