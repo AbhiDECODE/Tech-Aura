@@ -19,3 +19,21 @@ TECH AURA is a multi-tenant SaaS Business Operating System unifying operations, 
 1. Copy environment template: `cp .env.example .env`
 2. Start local stack: `docker compose up --build`
 3. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for local non-Docker workflows and verification commands.
+
+## Screenshots Showcase
+
+|                        Landing Page                        |                    Executive Dashboard                    |
+| :--------------------------------------------------------: | :-------------------------------------------------------: |
+| ![TECH AURA Landing Page](docs/screenshots/01-landing.png) | ![Executive Dashboard](docs/screenshots/03-dashboard.png) |
+
+|                      AI Command Centre                       |                  Multi-Agent Fleet                   |
+| :----------------------------------------------------------: | :--------------------------------------------------: |
+| ![AI Command Centre](docs/screenshots/04-command-centre.png) | ![Multi-Agent Fleet](docs/screenshots/05-agents.png) |
+
+|                AURAFLOW Visual Automation Studio                |                       Integration Hub                       |
+| :-------------------------------------------------------------: | :---------------------------------------------------------: |
+| ![AURAFLOW Studio](docs/screenshots/06-auraflow-automation.png) | ![Integration Hub](docs/screenshots/07-integration-hub.png) |
+
+|                  Authentication                  |                 Mobile Responsive (`390x844`)                 |
+| :----------------------------------------------: | :-----------------------------------------------------------: |
+| ![Authentication](docs/screenshots/02-login.png) | ![Mobile Dashboard](docs/screenshots/08-mobile-dashboard.png) |
