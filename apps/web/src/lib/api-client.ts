@@ -1,4 +1,5 @@
-import { getPublicEnv } from '@/lib/env';
+import { getPublicEnv, isSupabaseConfigured } from '@/lib/env';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 export interface ApiHealthResponse {
   status: 'ok' | 'degraded';
@@ -45,13 +46,38 @@ export function setStoredApiCredentials(token: string, organizationId: string): 
   }
 }
 
+export function clearApiCredentials(): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  window.localStorage.removeItem(ORG_STORAGE_KEY);
+}
+
+async function resolveAccessToken(explicitToken?: string): Promise<string> {
+  if (explicitToken) return explicitToken;
+  const stored = getStoredApiCredentials();
+  if (stored.token) return stored.token;
+
+  if (typeof window !== 'undefined' && isSupabaseConfigured()) {
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.access_token) {
+        return data.session.access_token;
+      }
+    } catch {
+      // Ignore browser Supabase lookup failures and fall through without token.
+    }
+  }
+  return '';
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit & { token?: string; organizationId?: string } = {},
 ): Promise<T> {
   const { NEXT_PUBLIC_API_URL } = getPublicEnv();
   const stored = getStoredApiCredentials();
-  const token = options.token ?? stored.token;
+  const token = await resolveAccessToken(options.token);
   const organizationId = options.organizationId ?? stored.organizationId;
 
   const headers = new Headers(options.headers);

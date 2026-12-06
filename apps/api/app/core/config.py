@@ -41,6 +41,17 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     gemini_api_key: str | None = None
 
+    integrations_encryption_key: str = ""
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    microsoft_oauth_client_id: str = ""
+    microsoft_oauth_client_secret: str = ""
+    slack_oauth_client_id: str = ""
+    slack_oauth_client_secret: str = ""
+    whatsapp_app_secret: str = ""
+    razorpay_webhook_secret: str = ""
+    sentry_dsn: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

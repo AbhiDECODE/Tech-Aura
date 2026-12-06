@@ -115,9 +115,9 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       {(!collapsed || isMobile) && (
         <div className="border-t border-slate-800/80 p-3">
           <div className="rounded-xl border border-blue-500/20 bg-blue-950/25 p-3">
-            <p className="text-xs font-medium text-blue-200">Frontend Preview Mode</p>
+            <p className="text-xs font-medium text-blue-200">FastAPI + Supabase Connected</p>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-              Interactive UI state active. Connect FastAPI &amp; Supabase for live persistence.
+              All modules query persisted PostgreSQL RLS tables via `/api/v1`.
             </p>
           </div>
         </div>

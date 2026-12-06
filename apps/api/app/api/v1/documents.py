@@ -62,6 +62,7 @@ async def register_document(
         )
 
     storage = SupabaseStorageClient(get_settings())
+    storage.validate_upload_metadata(payload.file_name, payload.content_type)
     scoped_key = storage.organization_object_key(context.organization_id, payload.object_path)
 
     doc = Document(

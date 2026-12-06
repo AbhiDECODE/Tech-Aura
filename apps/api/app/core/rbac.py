@@ -52,6 +52,13 @@ PERMISSION_CATALOG: tuple[PermissionSpec, ...] = (
         PermissionSpec("jobs:enqueue", "jobs", "Enqueue asynchronous background worker jobs"),
         PermissionSpec("analytics:read", "analytics", "View executive and department KPI analytics"),
         PermissionSpec("analytics:export", "analytics", "Export analytics reports and CSV datasets"),
+        PermissionSpec("workflows:read", "workflows", "View AURAFLOW workflows, versions, and logs"),
+        PermissionSpec("workflows:write", "workflows", "Design, edit, activate, and version workflows"),
+        PermissionSpec("workflows:execute", "workflows", "Trigger, cancel, and replay workflow runs"),
+        PermissionSpec("workflows:approve", "workflows", "Approve human approval workflow gates"),
+        PermissionSpec("integrations:read", "integrations", "View Integration Hub status and logs"),
+        PermissionSpec("integrations:manage", "integrations", "Configure, authorize, and revoke integrations"),
+        PermissionSpec("integrations:execute", "integrations", "Invoke actions on connected integrations"),
 )
 
 ALL_PERMISSION_CODES: frozenset[str] = frozenset(p.code for p in PERMISSION_CATALOG)
@@ -105,6 +112,13 @@ DEFAULT_ROLE_SPECS: tuple[DefaultRoleSpec, ...] = (
                 "jobs:enqueue",
                 "analytics:read",
                 "analytics:export",
+                "workflows:read",
+                "workflows:write",
+                "workflows:execute",
+                "workflows:approve",
+                "integrations:read",
+                "integrations:manage",
+                "integrations:execute",
             }
         ),
     ),
@@ -126,6 +140,12 @@ DEFAULT_ROLE_SPECS: tuple[DefaultRoleSpec, ...] = (
                 "ai:invoke",
                 "jobs:read",
                 "jobs:enqueue",
+                "workflows:read",
+                "workflows:write",
+                "workflows:execute",
+                "workflows:approve",
+                "integrations:read",
+                "integrations:execute",
             }
         ),
     ),

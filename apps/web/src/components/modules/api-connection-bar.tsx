@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAppState } from '@/context/app-state-context';
 import { getStoredApiCredentials, setStoredApiCredentials } from '@/lib/api-client';
 
 interface ApiConnectionBarProps {
@@ -14,24 +15,26 @@ interface ApiConnectionBarProps {
 }
 
 export function ApiConnectionBar({ error, onRefresh, loading = false }: ApiConnectionBarProps) {
+  const { refreshWorkspace, orgContext } = useAppState();
   const initial = getStoredApiCredentials();
   const [expanded, setExpanded] = useState(false);
   const [token, setToken] = useState(initial.token);
   const [orgId, setOrgId] = useState(initial.organizationId);
 
-  const hasToken = Boolean(initial.token || token);
+  const hasToken = Boolean(initial.token || token || orgContext);
 
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setStoredApiCredentials(token, orgId);
     setExpanded(false);
+    await refreshWorkspace();
     onRefresh();
   };
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800/90 bg-slate-950/60 px-4 py-2.5 text-xs">
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           {error ? (
             <ShieldAlert className="h-4 w-4 text-amber-400" />
           ) : (
@@ -40,9 +43,11 @@ export function ApiConnectionBar({ error, onRefresh, loading = false }: ApiConne
           <span className="text-slate-300">
             {error
               ? error
-              : hasToken
-                ? 'Connected to FastAPI /api/v1 with session Bearer JWT.'
-                : 'No API JWT configured in browser session. Configure token to load persisted records.'}
+              : orgContext
+                ? `Connected to FastAPI /api/v1 (${orgContext.organization_slug} · ${orgContext.role_slug}).`
+                : hasToken
+                  ? 'Bearer token set. Refreshing workspace context...'
+                  : 'No API JWT configured in browser session. Sign in at /login or set Bearer JWT.'}
           </span>
           <Badge variant={error ? 'amber' : hasToken ? 'emerald' : 'secondary'}>
             {error ? 'API Attention' : hasToken ? 'JWT Ready' : 'Auth Required'}

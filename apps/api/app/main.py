@@ -77,6 +77,10 @@ def create_app() -> FastAPI:
             "Content-Type",
             "X-Organization-Id",
             "X-Request-Id",
+            "X-AuraFlow-Token",
+            "X-Idempotency-Key",
+            "X-Delivery-Id",
+            "X-Event-Type",
         ],
     )
 
@@ -111,6 +115,15 @@ def create_app() -> FastAPI:
 
         response.headers["X-Request-Id"] = req_id
         response.headers["X-API-Version"] = "1"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Cache-Control"] = "no-store"
+        if settings.environment in {"staging", "production"}:
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=63072000; includeSubDomains; preload"
+            )
         rl = getattr(request.state, "rate_limit", None)
         if isinstance(rl, RateLimitResult):
             response.headers["X-RateLimit-Limit"] = str(rl.limit)

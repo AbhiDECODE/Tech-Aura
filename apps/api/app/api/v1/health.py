@@ -36,3 +36,18 @@ async def readiness() -> JSONResponse:
         content=payload,
         status_code=status.HTTP_200_OK if all_ok else status.HTTP_503_SERVICE_UNAVAILABLE,
     )
+
+
+@router.get("/metrics")
+async def service_metrics() -> dict[str, object]:
+    settings = get_settings()
+    db_ok = await check_database_health()
+    redis_ok = await check_redis_health()
+    return {
+        "service": settings.app_name,
+        "version": settings.app_version,
+        "environment": settings.environment,
+        "sentry_enabled": bool(settings.sentry_dsn),
+        "postgres_up": 1 if db_ok else 0,
+        "redis_up": 1 if redis_ok else 0,
+    }

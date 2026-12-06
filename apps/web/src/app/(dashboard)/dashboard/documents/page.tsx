@@ -1,102 +1,118 @@
 'use client';
 
 import { FileText, Plus, Shield } from 'lucide-react';
-import { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { useCallback, useEffect, useState } from 'react';
+import { ApiConnectionBar } from '@/components/modules/api-connection-bar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { DataTable, type ColumnDef } from '@/components/ui/data-table';
+import { DataTable } from '@/components/ui/data-table';
 import { Input, Select } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { useAppState } from '@/context/app-state-context';
-import { buildTenantStoragePath } from '@/lib/supabase/storage';
+import { ApiClientError, apiRequest } from '@/lib/api-client';
+import { isSupabaseConfigured } from '@/lib/env';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { TENANT_STORAGE_BUCKET, buildTenantStoragePath } from '@/lib/supabase/storage';
 
-interface VaultDocument {
+interface DocumentRow {
   id: string;
-  name: string;
-  folder: 'Finance' | 'Legal' | 'HR' | 'Operations';
-  storageKey: string;
-  sizeLabel: string;
-  updatedAt: string;
+  organization_id: string;
+  uploaded_by_user_id: string;
+  department_id: string | null;
+  file_name: string;
+  storage_key: string;
+  content_type: string;
+  size_bytes: number;
+  created_at: string;
 }
 
-const INITIAL_DOCS: VaultDocument[] = [
-  {
-    id: 'doc_1',
-    name: 'Q4-Board-Financial-Pack.pdf',
-    folder: 'Finance',
-    storageKey: 'finance/Q4-Board-Financial-Pack.pdf',
-    sizeLabel: '2.4 MB',
-    updatedAt: 'Today',
-  },
-  {
-    id: 'doc_2',
-    name: 'SOC2-Type-II-Vendor-SOP.md',
-    folder: 'Operations',
-    storageKey: 'operations/SOC2-Type-II-Vendor-SOP.md',
-    sizeLabel: '184 KB',
-    updatedAt: 'Yesterday',
-  },
-  {
-    id: 'doc_3',
-    name: 'Enterprise-MSA-Template-2026.docx',
-    folder: 'Legal',
-    storageKey: 'legal/Enterprise-MSA-Template-2026.docx',
-    sizeLabel: '640 KB',
-    updatedAt: 'Dec 01',
-  },
-];
+interface DepartmentRow {
+  id: string;
+  name: string;
+}
 
 export default function DocumentManagementPage() {
-  const { activeOrg, pushToast } = useAppState();
-  const [docs, setDocs] = useState<VaultDocument[]>(INITIAL_DOCS);
+  const { orgContext, pushToast } = useAppState();
+  const [docs, setDocs] = useState<DocumentRow[]>([]);
+  const [departments, setDepartments] = useState<DepartmentRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState<string | null>(null);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [fileName, setFileName] = useState('');
-  const [folder, setFolder] = useState<VaultDocument['folder']>('Finance');
+  const [folder, setFolder] = useState('general');
+  const [departmentId, setDepartmentId] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const columns: ColumnDef<VaultDocument>[] = [
-    { key: 'name', label: 'Document' },
-    {
-      key: 'folder',
-      label: 'Folder',
-      render: (r) => <Badge variant="secondary">{r.folder}</Badge>,
-    },
-    {
-      key: 'storageKey',
-      label: 'Tenant Storage Path',
-      render: (r) => (
-        <span className="font-mono text-xs text-blue-300">
-          {buildTenantStoragePath(activeOrg.slug, r.storageKey)}
-        </span>
-      ),
-    },
-    { key: 'sizeLabel', label: 'Size', align: 'right' },
-    { key: 'updatedAt', label: 'Updated' },
-  ];
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setApiError(null);
+    try {
+      const [d, depts] = await Promise.all([
+        apiRequest<DocumentRow[]>('/api/v1/documents'),
+        apiRequest<DepartmentRow[]>('/api/v1/departments'),
+      ]);
+      setDocs(d);
+      setDepartments(depts);
+    } catch (err) {
+      setApiError(
+        err instanceof ApiClientError ? `${err.code}: ${err.message}` : 'Backend API unreachable.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const handleRegister = (e: React.FormEvent) => {
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const clean = fileName.trim();
-    if (clean.length < 3 || !clean.includes('.')) {
+    const resolvedName = (selectedFile?.name ?? fileName).trim();
+    if (resolvedName.length < 3 || !resolvedName.includes('.')) {
       setError('Enter a valid filename including extension (e.g. policy.pdf).');
       return;
     }
-    setDocs((prev) => [
-      {
-        id: `doc_${Date.now()}`,
-        name: clean,
-        folder,
-        storageKey: `${folder.toLowerCase()}/${clean}`,
-        sizeLabel: '512 KB',
-        updatedAt: 'Just now',
-      },
-      ...prev,
-    ]);
-    pushToast(`Registered ${clean} in tenant vault`, 'success');
-    setFileName('');
-    setModalOpen(false);
+
+    setSubmitting(true);
+    try {
+      const objectPath = `${folder.replace(/[^a-zA-Z0-9_-]/g, '') || 'general'}/${resolvedName}`;
+
+      if (selectedFile && isSupabaseConfigured() && orgContext) {
+        const supabase = createSupabaseBrowserClient();
+        const fullKey = buildTenantStoragePath(orgContext.organization_id, objectPath);
+        const { error: uploadErr } = await supabase.storage
+          .from(TENANT_STORAGE_BUCKET)
+          .upload(fullKey, selectedFile, { upsert: true });
+        if (uploadErr) {
+          throw new Error(`Supabase upload failed: ${uploadErr.message}`);
+        }
+      }
+
+      await apiRequest('/api/v1/documents', {
+        method: 'POST',
+        body: JSON.stringify({
+          file_name: resolvedName,
+          object_path: objectPath,
+          content_type: selectedFile?.type || 'application/octet-stream',
+          size_bytes: selectedFile?.size ?? 0,
+          department_id: departmentId || null,
+        }),
+      });
+      pushToast(`Registered ${resolvedName} in database`, 'success');
+      setFileName('');
+      setSelectedFile(null);
+      setModalOpen(false);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Document registration failed.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -105,8 +121,8 @@ export default function DocumentManagementPage() {
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Document Management</h1>
           <p className="text-sm text-slate-400">
-            Tenant-scoped asset vault prefixed by{' '}
-            <code className="text-blue-300">tenant-assets/{activeOrg.slug}/</code>.
+            Organization-isolated document vault synced with{' '}
+            <code className="text-blue-300">/api/v1/documents</code> and Supabase Storage.
           </p>
         </div>
         <Button onClick={() => setModalOpen(true)}>
@@ -114,30 +130,44 @@ export default function DocumentManagementPage() {
         </Button>
       </div>
 
+      <ApiConnectionBar error={apiError} onRefresh={() => void loadAll()} loading={loading} />
+
       <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
         <Shield className="h-4 w-4 shrink-0" />
-        Storage paths are isolated per tenant using `buildTenantStoragePath()` and private
-        signed-URL policies.
+        Storage paths are prefixed on the server with{' '}
+        <code>&lt;organization_id&gt;/&lt;object_path&gt;</code> and enforced via composite
+        department FKs and PostgreSQL RLS.
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-blue-400" /> Workspace Vault
+            <FileText className="h-4 w-4 text-blue-400" /> Organization Vault ({docs.length})
           </CardTitle>
         </CardHeader>
         <CardContent>
           <DataTable
             rows={docs}
-            columns={columns}
             rowKey={(r) => r.id}
-            searchPlaceholder="Search files or storage paths..."
-            filterKey="folder"
-            filterOptions={[
-              { label: 'Finance', value: 'Finance' },
-              { label: 'Operations', value: 'Operations' },
-              { label: 'Legal', value: 'Legal' },
-              { label: 'HR', value: 'HR' },
+            loading={loading}
+            searchPlaceholder="Search files or storage keys..."
+            columns={[
+              { key: 'file_name', label: 'Document' },
+              {
+                key: 'storage_key',
+                label: 'Storage Key',
+                render: (r) => (
+                  <span className="font-mono text-xs text-blue-300">{r.storage_key}</span>
+                ),
+              },
+              { key: 'content_type', label: 'Content Type' },
+              {
+                key: 'size_bytes',
+                label: 'Bytes',
+                align: 'right',
+                render: (r) => r.size_bytes.toLocaleString(),
+              },
+              { key: 'created_at', label: 'Created' },
             ]}
           />
         </CardContent>
@@ -147,34 +177,60 @@ export default function DocumentManagementPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title="Register Vault Document"
-        description="Simulates tenant-scoped object registration before Supabase Storage signed upload."
+        description="Uploads to Supabase Storage (when configured) and persists metadata in PostgreSQL."
       >
         <form onSubmit={handleRegister} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="docFile" className="text-xs font-medium text-slate-300">
+              Select File (optional for metadata-only registration)
+            </label>
+            <Input
+              id="docFile"
+              type="file"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+            />
+          </div>
           <div className="space-y-1.5">
             <label htmlFor="docName" className="text-xs font-medium text-slate-300">
               File Name
             </label>
             <Input
               id="docName"
-              value={fileName}
+              value={selectedFile?.name ?? fileName}
               onChange={(e) => setFileName(e.target.value)}
               placeholder="2027-Operating-Plan.pdf"
             />
           </div>
-          <div className="space-y-1.5">
-            <label htmlFor="docFolder" className="text-xs font-medium text-slate-300">
-              Vault Folder
-            </label>
-            <Select
-              id="docFolder"
-              value={folder}
-              onChange={(e) => setFolder(e.target.value as VaultDocument['folder'])}
-            >
-              <option value="Finance">Finance</option>
-              <option value="Operations">Operations</option>
-              <option value="Legal">Legal</option>
-              <option value="HR">HR</option>
-            </Select>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor="docFolder" className="text-xs font-medium text-slate-300">
+                Folder Prefix
+              </label>
+              <Select id="docFolder" value={folder} onChange={(e) => setFolder(e.target.value)}>
+                <option value="general">general</option>
+                <option value="finance">finance</option>
+                <option value="operations">operations</option>
+                <option value="legal">legal</option>
+                <option value="hr">hr</option>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="docDept" className="text-xs font-medium text-slate-300">
+                Department (optional)
+              </label>
+              <Select
+                id="docDept"
+                value={departmentId}
+                onChange={(e) => setDepartmentId(e.target.value)}
+              >
+                <option value="">Organization-wide</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
           {error && (
             <p role="alert" className="text-xs text-rose-300">
@@ -185,7 +241,9 @@ export default function DocumentManagementPage() {
             <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">Register</Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? 'Saving...' : 'Save Document'}
+            </Button>
           </div>
         </form>
       </Modal>

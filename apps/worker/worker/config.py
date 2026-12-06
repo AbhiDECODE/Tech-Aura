@@ -15,6 +15,7 @@ class WorkerSettingsConfig(BaseSettings):
 
     environment: Literal["development", "test", "staging", "production"] = "development"
     redis_url: str = "redis://localhost:6379/0"
+    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/techaura"
     ai_default_provider: AIProviderId = AIProviderId.MOCK
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None

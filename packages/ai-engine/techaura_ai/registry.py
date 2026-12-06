@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 from techaura_ai.base import (
     AIProviderId,
     ModelProvider,
@@ -11,10 +13,11 @@ from techaura_ai.providers.anthropic import AnthropicModelProvider
 from techaura_ai.providers.gemini import GeminiModelProvider
 from techaura_ai.providers.mock import MockModelProvider
 from techaura_ai.providers.openai_compat import OpenAICompatibleProvider
+from techaura_ai.safety import compute_token_cost_usd, execute_with_retry
 
 
 class ProviderRegistry:
-    """Thread-safe registry routing normalized AI requests to configured model providers."""
+    """Registry routing normalized AI requests with timeout, retry, and cost tracking."""
 
     def __init__(self, default_provider: AIProviderId = AIProviderId.MOCK) -> None:
         self._providers: dict[AIProviderId, ModelProvider] = {}
@@ -35,7 +38,20 @@ class ProviderRegistry:
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
         provider = self.get(request.provider)
-        return await provider.complete(request)
+        started = time.perf_counter()
+        response, attempts = await execute_with_retry(
+            lambda: provider.complete(request),
+            timeout_seconds=request.timeout_seconds,
+            max_retries=request.max_retries,
+        )
+        response.attempts = attempts
+        response.latency_ms = max(response.latency_ms, int((time.perf_counter() - started) * 1000))
+        response.usage.estimated_cost_usd = compute_token_cost_usd(
+            response.provider,
+            response.model,
+            response.usage,
+        )
+        return response
 
 
 def build_default_registry(

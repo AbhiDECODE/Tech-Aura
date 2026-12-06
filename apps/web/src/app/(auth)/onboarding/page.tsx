@@ -2,46 +2,42 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BUSINESS_MODULES } from '@techaura/config';
-import { ArrowLeft, ArrowRight, Building2, Check, Cpu, Sparkles, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Check, Layers, Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { ApiConnectionBar } from '@/components/modules/api-connection-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
 import { useAppState } from '@/context/app-state-context';
+import { apiRequest, getStoredApiCredentials, setStoredApiCredentials } from '@/lib/api-client';
 
-const STEPS = [
-  'Organization Profile',
-  'Active OS Modules',
-  'AI Governance',
-  'Invite Operators',
+const STEPS = ['Organization Identity', 'Initial Departments', 'Confirm & Provision'] as const;
+
+const DEPARTMENT_PRESETS = [
+  { code: 'ENG', name: 'Engineering & Platform' },
+  { code: 'FIN', name: 'Finance & Treasury' },
+  { code: 'HR', name: 'People & HR' },
+  { code: 'REV', name: 'Revenue & CRM' },
+  { code: 'MKT', name: 'Growth & Marketing' },
+  { code: 'OPS', name: 'Operations & Support' },
 ] as const;
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { addOrganization } = useAppState();
+  const { refreshWorkspace, pushToast } = useAppState();
   const [step, setStep] = useState(0);
   const [orgName, setOrgName] = useState('');
   const [slug, setSlug] = useState('');
-  const [plan, setPlan] = useState<'Enterprise' | 'Growth' | 'Starter'>('Growth');
-  const [region, setRegion] = useState('US-East');
-  const [selectedModules, setSelectedModules] = useState<string[]>([
-    'dashboard',
-    'command-centre',
-    'finance',
-    'hr',
-    'crm',
-    'approvals',
-  ]);
-  const [aiProvider, setAiProvider] = useState('mock');
-  const [requireHumanApproval, setRequireHumanApproval] = useState(true);
-  const [inviteEmails, setInviteEmails] = useState('cfo@company.com, ops@company.com');
+  const [plan, setPlan] = useState<'enterprise' | 'growth' | 'starter'>('growth');
+  const [region, setRegion] = useState<'us-east' | 'eu-central' | 'ap-south'>('us-east');
+  const [selectedDepts, setSelectedDepts] = useState<string[]>(['ENG', 'FIN', 'HR', 'OPS']);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const toggleModule = (id: string) => {
-    setSelectedModules((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+  const toggleDept = (code: string) => {
+    setSelectedDepts((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
     );
   };
 
@@ -52,37 +48,54 @@ export default function OnboardingPage() {
         setError('Organization name must be at least 2 characters.');
         return;
       }
-      if (!/^[a-z0-9-]{2,}$/.test(slug.trim())) {
-        setError('Workspace slug must use lowercase letters, numbers, or hyphens.');
+      if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(slug.trim())) {
+        setError('Slug must use lowercase letters, digits, or hyphens (min 2 chars).');
         return;
       }
-    }
-    if (step === 1 && selectedModules.length === 0) {
-      setError('Select at least one OS module to initialize.');
-      return;
     }
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   };
 
-  const finishOnboarding = () => {
-    addOrganization({
-      name: orgName.trim(),
-      slug: slug.trim(),
-      plan,
-      region,
-      mrrK: plan === 'Enterprise' ? 350 : plan === 'Growth' ? 140 : 45,
-      burnK: plan === 'Enterprise' ? 160 : plan === 'Growth' ? 80 : 28,
-      runwayMonths: 24,
-      headcount: 32,
-      pipelineK: 620,
-      aiSavingsK: 18,
-    });
-    router.push('/dashboard');
+  const finishOnboarding = async () => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      const created = await apiRequest<{ id: string; name: string }>('/api/v1/organizations', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: orgName.trim(),
+          slug: slug.trim(),
+          plan,
+          region,
+        }),
+      });
+
+      const creds = getStoredApiCredentials();
+      setStoredApiCredentials(creds.token, created.id);
+
+      for (const code of selectedDepts) {
+        const preset = DEPARTMENT_PRESETS.find((d) => d.code === code);
+        if (!preset) continue;
+        await apiRequest('/api/v1/departments', {
+          method: 'POST',
+          organizationId: created.id,
+          body: JSON.stringify({ code: preset.code, name: preset.name }),
+        });
+      }
+
+      await refreshWorkspace();
+      pushToast(`Organization "${created.name}" created in PostgreSQL`, 'success');
+      router.push('/dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Provisioning failed.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="aura-grid-bg min-h-screen bg-[#050A18] px-4 py-10 text-slate-100">
-      <div className="mx-auto max-w-3xl space-y-8">
+      <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-violet-600">
@@ -93,12 +106,13 @@ export default function OnboardingPage() {
             </span>
           </Link>
           <Button asChild variant="ghost" size="sm">
-            <Link href="/dashboard">Skip to Dashboard</Link>
+            <Link href="/dashboard">Back to Dashboard</Link>
           </Button>
         </div>
 
-        {/* Stepper */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <ApiConnectionBar error={error} onRefresh={() => void refreshWorkspace()} />
+
+        <div className="grid grid-cols-3 gap-2">
           {STEPS.map((label, idx) => (
             <div
               key={label}
@@ -120,10 +134,11 @@ export default function OnboardingPage() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="text-xl text-white">{STEPS[step]}</CardTitle>
-              <Badge variant="violet">Provisioning Wizard</Badge>
+              <Badge variant="violet">POST /api/v1/organizations</Badge>
             </div>
             <CardDescription>
-              Configure tenant isolation, enabled business modules, and AI safety policies.
+              Creates organization, seeds 8 RBAC roles, assigns you as Owner, and registers initial
+              departments in PostgreSQL.
             </CardDescription>
           </CardHeader>
 
@@ -163,26 +178,32 @@ export default function OnboardingPage() {
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="orgPlan" className="text-xs font-medium text-slate-300">
-                    Subscription Tier
+                    Plan Tier
                   </label>
                   <Select
                     id="orgPlan"
                     value={plan}
-                    onChange={(e) => setPlan(e.target.value as 'Enterprise' | 'Growth' | 'Starter')}
+                    onChange={(e) => setPlan(e.target.value as 'enterprise' | 'growth' | 'starter')}
                   >
-                    <option value="Starter">Starter</option>
-                    <option value="Growth">Growth</option>
-                    <option value="Enterprise">Enterprise</option>
+                    <option value="starter">Starter</option>
+                    <option value="growth">Growth</option>
+                    <option value="enterprise">Enterprise</option>
                   </Select>
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <label htmlFor="orgRegion" className="text-xs font-medium text-slate-300">
-                    Primary Data Residency Region
+                    Data Residency Region
                   </label>
-                  <Select id="orgRegion" value={region} onChange={(e) => setRegion(e.target.value)}>
-                    <option value="US-East">US-East (Virginia)</option>
-                    <option value="EU-Central">EU-Central (Frankfurt)</option>
-                    <option value="AP-South">AP-South (Mumbai / Singapore)</option>
+                  <Select
+                    id="orgRegion"
+                    value={region}
+                    onChange={(e) =>
+                      setRegion(e.target.value as 'us-east' | 'eu-central' | 'ap-south')
+                    }
+                  >
+                    <option value="us-east">US-East</option>
+                    <option value="eu-central">EU-Central</option>
+                    <option value="ap-south">AP-South</option>
                   </Select>
                 </div>
               </div>
@@ -190,25 +211,25 @@ export default function OnboardingPage() {
 
             {step === 1 && (
               <div className="grid gap-2.5 sm:grid-cols-2">
-                {BUSINESS_MODULES.map((mod) => {
-                  const selected = selectedModules.includes(mod.id);
+                {DEPARTMENT_PRESETS.map((dept) => {
+                  const selected = selectedDepts.includes(dept.code);
                   return (
                     <button
-                      key={mod.id}
+                      key={dept.code}
                       type="button"
-                      onClick={() => toggleModule(mod.id)}
+                      onClick={() => toggleDept(dept.code)}
                       className={`flex items-start justify-between rounded-xl border p-3 text-left transition ${
                         selected
                           ? 'border-blue-500/50 bg-blue-600/15 text-white'
                           : 'border-slate-800 bg-slate-900/50 text-slate-400 hover:border-slate-700'
                       }`}
                     >
-                      <div className="pr-2">
-                        <div className="text-sm font-medium">{mod.name}</div>
-                        <div className="mt-0.5 text-[11px] text-slate-400">{mod.summary}</div>
+                      <div>
+                        <div className="text-sm font-medium">{dept.name}</div>
+                        <div className="text-[11px] text-slate-400">Code: {dept.code}</div>
                       </div>
                       <div
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+                        className={`flex h-5 w-5 items-center justify-center rounded border ${
                           selected
                             ? 'border-blue-400 bg-blue-500 text-white'
                             : 'border-slate-700 bg-slate-950'
@@ -223,65 +244,15 @@ export default function OnboardingPage() {
             )}
 
             {step === 2 && (
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="aiProvider" className="text-xs font-medium text-slate-300">
-                    Default AI Model Provider
-                  </label>
-                  <Select
-                    id="aiProvider"
-                    value={aiProvider}
-                    onChange={(e) => setAiProvider(e.target.value)}
-                  >
-                    <option value="mock">Mock Deterministic Engine (Local Dev)</option>
-                    <option value="openai">OpenAI (GPT-4o / o-series)</option>
-                    <option value="anthropic">Anthropic (Claude Sonnet)</option>
-                    <option value="gemini">Google Gemini (2.5 Flash / Pro)</option>
-                  </Select>
+              <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-200">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Building2 className="h-4 w-4" />
+                  Organization: {orgName} ({slug})
                 </div>
-
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-                  <input
-                    type="checkbox"
-                    checked={requireHumanApproval}
-                    onChange={(e) => setRequireHumanApproval(e.target.checked)}
-                    className="mt-1 h-4 w-4 accent-blue-500"
-                  />
-                  <div>
-                    <div className="flex items-center gap-2 text-sm font-medium text-white">
-                      <Cpu className="h-4 w-4 text-violet-400" />
-                      Require Human-in-the-Loop Approval for Financial &amp; HR Mutations
-                    </div>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Routes AI-proposed spend above $5,000 or headcount offers to the Approvals
-                      queue.
-                    </p>
-                  </div>
-                </label>
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="invites" className="text-xs font-medium text-slate-300">
-                    Initial Executive &amp; Department Invites (comma-separated)
-                  </label>
-                  <Input
-                    id="invites"
-                    value={inviteEmails}
-                    onChange={(e) => setInviteEmails(e.target.value)}
-                  />
-                </div>
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-200">
-                  <div className="flex items-center gap-2 font-semibold">
-                    <Building2 className="h-4 w-4" />
-                    Ready to launch {orgName || 'new workspace'} ({plan} · {region})
-                  </div>
-                  <p className="mt-1 text-emerald-300/80">
-                    <Users className="mr-1 inline h-3.5 w-3.5" />
-                    {selectedModules.length} modules enabled · AI provider: {aiProvider}
-                  </p>
+                <div className="flex items-center gap-2 text-emerald-300/90">
+                  <Layers className="h-4 w-4" />
+                  Plan: {plan} · Region: {region} · Departments:{' '}
+                  {selectedDepts.join(', ') || 'None'}
                 </div>
               </div>
             )}
@@ -302,7 +273,7 @@ export default function OnboardingPage() {
                   setError(null);
                   setStep((s) => Math.max(0, s - 1));
                 }}
-                disabled={step === 0}
+                disabled={step === 0 || submitting}
               >
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>
@@ -312,8 +283,13 @@ export default function OnboardingPage() {
                   Continue <ArrowRight className="h-4 w-4" />
                 </Button>
               ) : (
-                <Button variant="emerald" onClick={finishOnboarding}>
-                  Provision &amp; Open Dashboard <Check className="h-4 w-4" />
+                <Button
+                  variant="emerald"
+                  onClick={() => void finishOnboarding()}
+                  disabled={submitting}
+                >
+                  {submitting ? 'Provisioning...' : 'Provision Organization'}{' '}
+                  <Check className="h-4 w-4" />
                 </Button>
               )}
             </div>

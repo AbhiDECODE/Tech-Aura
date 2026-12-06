@@ -13,6 +13,16 @@ from app.domain.models import (  # noqa: F401
     RolePermission,
     User,
 )
+from app.modules.ai_agents.models import (  # noqa: F401
+    AiAgentConfig,
+    AiApprovalRequest,
+    AiConversation,
+    AiDocumentChunk,
+    AiExecution,
+    AiKnowledgeBase,
+    AiMessage,
+    AiToolExecution,
+)
 from app.modules.analytics.models import AnalyticsReport  # noqa: F401
 from app.modules.crm.models import (  # noqa: F401
     CrmContact,
@@ -41,6 +51,12 @@ from app.modules.hr.models import (  # noqa: F401
     HrPayrollRecord,
     HrPerformanceReview,
 )
+from app.modules.integrations.models import (  # noqa: F401
+    IntegrationConnection,
+    IntegrationLog,
+    IntegrationOAuthState,
+    IntegrationWebhookEvent,
+)
 from app.modules.marketing.models import (  # noqa: F401
     MktAsset,
     MktCampaign,
@@ -59,4 +75,13 @@ from app.modules.support.models import (  # noqa: F401
     SupKbArticle,
     SupTicket,
     SupTicketMessage,
+)
+from app.modules.workflows.models import (  # noqa: F401
+    WorkflowApproval,
+    WorkflowDeadLetter,
+    WorkflowDefinition,
+    WorkflowExecution,
+    WorkflowStepLog,
+    WorkflowUsageQuota,
+    WorkflowVersion,
 )

@@ -136,3 +136,37 @@ All errors (`AppError`, Pydantic `RequestValidationError`, `HTTPException`, unha
 - `GET /analytics/departments`
 - `GET /analytics/reports`, `POST /analytics/reports`
 - `GET /analytics/export` (CSV attachment)
+
+## 6. Multi-Agent AI Platform Endpoints (`/api/v1/ai-platform`)
+
+- `GET /ai-platform/agents` (`ai:invoke`) — List and auto-seed the 9 TECH AURA agents for the active organization.
+- `PATCH /ai-platform/agents/{agent_key}` (`ai:manage`) — Configure agent provider, model, temperature, timeout, retry policy, system prompt, and enabled state.
+- `POST /ai-platform/orchestrate` (`ai:invoke`) — Execute the 11-step RBAC-enforced orchestration pipeline (intent classification, tenant & permission verification, RAG retrieval, tool validation, human approval gating, provider completion with timeout/retries, telemetry persistence).
+- `GET /ai-platform/conversations` (`ai:invoke`), `GET /ai-platform/conversations/{conversation_id}/messages` (`ai:invoke`) — Retrieve persistent multi-turn conversation history.
+- `GET /ai-platform/knowledge-bases` (`ai:invoke`), `POST /ai-platform/knowledge-bases` (`documents:write`) — Manage tenant knowledge bases.
+- `POST /ai-platform/knowledge-bases/{kb_id}/documents` (`documents:write`) — Chunk, scan for prompt injection, and index vector embeddings.
+- `POST /ai-platform/knowledge-bases/search` (`ai:invoke`) — Tenant-scoped semantic vector search over `ai_document_chunks`.
+- `GET /ai-platform/executions` (`ai:invoke`) — Inspect token, USD cost, latency, retry, and error telemetry for every agent run.
+- `GET /ai-platform/approvals` (`ai:invoke`), `POST /ai-platform/approvals/{approval_id}/decide` (`ai:invoke` + tool's `required_permission`) — Approve or reject pending write-action proposals before execution.
+
+## 7. AURAFLOW Automation Endpoints (`/api/v1/workflows`)
+
+- `GET /workflows` (`workflows:read`), `POST /workflows` (`workflows:write`), `POST /workflows/seed-demo` (`workflows:write`) — List, validate & create DAG workflows, or deploy the flagship demo workflow.
+- `GET /workflows/{workflow_id}/versions` (`workflows:read`), `PUT /workflows/{workflow_id}/versions` (`workflows:write`) — Inspect history and publish new immutable workflow versions.
+- `PATCH /workflows/{workflow_id}/activation?is_active=...` (`workflows:write`) — Activate or deactivate a workflow.
+- `POST /workflows/{workflow_id}/trigger` (`workflows:execute`), `POST /workflows/{workflow_id}/webhook` (`workflows:execute` + `X-AuraFlow-Token`) — Trigger workflow runs with idempotency keys and optional async Redis ARQ execution (`run_async: true`).
+- `POST /workflows/events/database` (`workflows:execute`), `POST /workflows/scheduler/tick` (`workflows:execute`) — Trigger database-event and scheduled workflows.
+- `GET /workflows/executions`, `GET /workflows/executions/{execution_id}` (`workflows:read`), `POST /workflows/executions/{execution_id}/cancel` (`workflows:execute`) — Inspect step-by-step execution traces and cancel active/paused executions.
+- `GET /workflows/approvals` (`workflows:read`), `POST /workflows/approvals/{approval_id}/decide` (`workflows:approve`) — Approve and resume, or reject and terminate human approval gates.
+- `GET /workflows/dead-letters` (`workflows:read`), `POST /workflows/dead-letters/{dead_letter_id}/replay` (`workflows:execute`) — Inspect and replay dead-lettered runs.
+- `GET /workflows/quota` (`workflows:read`), `PUT /workflows/quota` (`organization:manage`) — Inspect and configure monthly per-organization workflow and execution limits.
+
+## 8. Integration Hub Endpoints (`/api/v1/integrations`)
+
+- `GET /integrations/catalog` (`integrations:read`) — Discover registered providers (Gmail, Google Calendar, Google Drive, WhatsApp Business, Slack, Microsoft 365, Razorpay, Google Maps, Generic REST APIs, Webhooks).
+- `GET /integrations/usage` (`integrations:read`) — Per-organization connection health, API call counts, webhook counts, and recent failure totals.
+- `GET /integrations/connections` (`integrations:read`), `POST /integrations/connections` (`integrations:manage`) — Create encrypted tenant connection & trigger live verification (never exposes secrets/tokens).
+- `POST /integrations/connections/{id}/oauth/authorize`, `POST /integrations/connections/{id}/oauth/callback` (`integrations:manage`) — Full OAuth2 authorization code exchange & live profile verification.
+- `POST /integrations/connections/{id}/verify`, `POST /integrations/connections/{id}/refresh`, `POST /integrations/connections/{id}/revoke` (`integrations:manage`) — Live health check, OAuth refresh token rotation, and upstream revocation + credential wipe.
+- `POST /integrations/connections/{id}/execute` (`integrations:execute`) — Run live provider actions with retry backoff and automatic token refresh on expiration/401.
+- `POST /integrations/connections/{id}/webhooks/inbound` (`integrations:execute`), `GET /integrations/webhooks/events`, `GET /integrations/logs` (`integrations:read`) — Cryptographic webhook signature validation, replay dedupe, and operational logs.

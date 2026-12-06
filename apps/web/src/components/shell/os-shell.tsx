@@ -12,7 +12,7 @@ export function OsShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-[#050A18] text-slate-100">
+    <div className="flex min-h-screen overflow-x-hidden bg-[#050A18] text-slate-100">
       <Sidebar
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((v) => !v)}

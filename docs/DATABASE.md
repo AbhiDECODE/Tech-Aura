@@ -61,3 +61,37 @@ Every table below enforces `organization_id` ownership, composite foreign keys p
 - `0006_operations_module`: `ops_projects`, `ops_milestones`, `ops_tasks`, `ops_team_assignments`, `ops_approvals`.
 - `0007_support_module`: `sup_tickets`, `sup_ticket_messages`, `sup_kb_articles`, `sup_escalations`.
 - `0008_analytics_module`: `analytics_reports`.
+
+## 6. Multi-Agent AI Infrastructure (`0009_ai_agent_platform`)
+
+All 8 tables enforce `organization_id` ownership, composite foreign keys across `conversations -> messages/executions -> tool_executions -> approvals` and `knowledge_bases -> document_chunks`, plus PostgreSQL `ENABLE/FORCE ROW LEVEL SECURITY`:
+
+- `ai_agent_configs`: Per-organization configuration for all 9 core agents (`aura_orchestrator`, `ceo_agent`, `hr_agent`, `finance_agent`, `sales_agent`, `marketing_agent`, `operations_agent`, `support_agent`, `analytics_agent`), including provider, model, temperature, timeout, retry policy, system prompt, and allowlisted tools.
+- `ai_conversations`: Tenant- and user-scoped multi-turn AI session metadata.
+- `ai_messages`: Ordered conversation turn history (`user`, `assistant`, `system`, `tool`) referencing `(organization_id, conversation_id)`.
+- `ai_knowledge_bases`: Tenant RAG knowledge repositories scoped by department (`company`, `finance`, `hr`, etc.).
+- `ai_document_chunks`: Embedded vector chunks (`embedding_json`), token counts, and prompt-injection safety flags referencing `(organization_id, knowledge_base_id)`.
+- `ai_executions`: Immutable execution traces recording selected agent, intent, 11-step plan, RAG chunk IDs, structured output, token/cost/latency metrics, retry attempts, and failure reasons.
+- `ai_tool_executions`: Individual tool invocation logs with permission requirement, write-action indicator, and execution/block/denial status.
+- `ai_approval_requests`: Human-in-the-loop approval queue gating all write-capable agent tool invocations prior to execution.
+
+## 7. AURAFLOW Visual Automation (`0010_auraflow_automation`)
+
+All 7 workflow tables enforce `organization_id` ownership, composite foreign keys (`workflows -> workflow_versions -> workflow_executions -> workflow_step_logs -> workflow_approvals/workflow_dead_letters`), and PostgreSQL `ENABLE/FORCE ROW LEVEL SECURITY`:
+
+- `workflows`: Workflow definition header, active toggle, trigger classification, cron schedule, database event key, hashed webhook secret (`webhook_token_hash`), and active version pointer.
+- `workflow_versions`: Immutable versioned DAG snapshots (`nodes_json`, `edges_json`, retry/backoff/timeout `settings_json`).
+- `workflow_usage_quotas`: Monthly per-organization limits (`max_workflows`, `max_monthly_executions`, `executions_used`).
+- `workflow_executions`: Runtime execution state separated from design, enforcing `(organization_id, idempotency_key)` uniqueness, cancellation flags, attempt counts, and persisted step context.
+- `workflow_step_logs`: Per-node execution, retry, pause, duration, and error records.
+- `workflow_approvals`: Human Approval gate queue suspending workflow execution until authorized approval/rejection.
+- `workflow_dead_letters`: Dead-letter queue capturing failed runs after retry exhaustion for inspection and replay.
+
+## 8. Integration Hub (`0011_integration_hub`)
+
+All 4 tables enforce `organization_id` ownership, composite foreign keys (`integration_connections -> oauth_states / webhook_events / logs`), and PostgreSQL `ENABLE/FORCE ROW LEVEL SECURITY`:
+
+- `integration_connections`: Per-organization provider config, requested OAuth scopes, Fernet-encrypted `encrypted_credentials`, masked `credential_hint`, verified connection status, and call/webhook counters.
+- `integration_oauth_states`: Single-use SHA-256 hashed OAuth2 CSRF `state` records with expiration timestamps.
+- `integration_webhook_events`: Inbound webhook events with HMAC signature status and `(organization_id, connection_id, delivery_id)` replay protection.
+- `integration_logs`: Outbound API and webhook execution logs with HTTP status, retry attempts, latency, and error traces.

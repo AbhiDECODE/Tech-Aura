@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { useAppState } from '@/context/app-state-context';
+import { apiRequest } from '@/lib/api-client';
 
 interface SearchEntry {
   id: string;
@@ -19,8 +20,9 @@ interface SearchEntry {
 
 export function GlobalSearchModal() {
   const router = useRouter();
-  const { searchOpen, setSearchOpen, employees, deals, invoices, agents } = useAppState();
+  const { searchOpen, setSearchOpen, orgContext } = useAppState();
   const [query, setQuery] = useState('');
+  const [liveEntries, setLiveEntries] = useState<SearchEntry[]>([]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -33,6 +35,73 @@ export function GlobalSearchModal() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [searchOpen, setSearchOpen]);
 
+  useEffect(() => {
+    if (!searchOpen || !orgContext) {
+      setLiveEntries([]);
+      return;
+    }
+    let cancelled = false;
+    const perms = new Set(orgContext.permissions);
+
+    const loadRecords = async () => {
+      const gathered: SearchEntry[] = [];
+      try {
+        if (perms.has('hr:read')) {
+          const emps =
+            await apiRequest<{ id: string; full_name: string; job_title: string }[]>(
+              '/api/v1/hr/employees',
+            );
+          for (const e of emps.slice(0, 15)) {
+            gathered.push({
+              id: e.id,
+              title: e.full_name,
+              subtitle: e.job_title,
+              category: 'Employee',
+              href: '/dashboard/hr',
+            });
+          }
+        }
+        if (perms.has('crm:read')) {
+          const deals =
+            await apiRequest<{ id: string; account_name: string; title: string; stage: string }[]>(
+              '/api/v1/crm/deals',
+            );
+          for (const d of deals.slice(0, 15)) {
+            gathered.push({
+              id: d.id,
+              title: `${d.account_name} — ${d.title}`,
+              subtitle: d.stage,
+              category: 'Deal',
+              href: '/dashboard/crm',
+            });
+          }
+        }
+        if (perms.has('finance:read')) {
+          const invs = await apiRequest<{ id: string; invoice_number: string; status: string }[]>(
+            '/api/v1/finance/invoices',
+          );
+          for (const i of invs.slice(0, 15)) {
+            gathered.push({
+              id: i.id,
+              title: i.invoice_number,
+              subtitle: i.status,
+              category: 'Invoice',
+              href: '/dashboard/finance',
+            });
+          }
+        }
+      } catch {
+        // Ignore transient search fetch errors and fall back to module entries.
+      }
+      if (!cancelled) setLiveEntries(gathered);
+    };
+
+    void loadRecords();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchOpen, orgContext]);
+
   const entries = useMemo<SearchEntry[]>(() => {
     const navEntries: SearchEntry[] = NAV_ITEMS.map((item) => ({
       id: `nav_${item.id}`,
@@ -41,36 +110,8 @@ export function GlobalSearchModal() {
       category: 'Module',
       href: item.href,
     }));
-    const empEntries: SearchEntry[] = employees.map((e) => ({
-      id: e.id,
-      title: e.name,
-      subtitle: `${e.role} · ${e.department}`,
-      category: 'Person',
-      href: '/dashboard/hr',
-    }));
-    const dealEntries: SearchEntry[] = deals.map((d) => ({
-      id: d.id,
-      title: d.account,
-      subtitle: `$${d.value.toLocaleString()} · ${d.stage}`,
-      category: 'Deal',
-      href: '/dashboard/crm',
-    }));
-    const invEntries: SearchEntry[] = invoices.map((inv) => ({
-      id: inv.id,
-      title: `${inv.invoiceNumber} — ${inv.counterparty}`,
-      subtitle: `$${inv.amount.toLocaleString()} · ${inv.status}`,
-      category: 'Invoice',
-      href: '/dashboard/finance',
-    }));
-    const agentEntries: SearchEntry[] = agents.map((a) => ({
-      id: a.id,
-      title: a.name,
-      subtitle: `${a.provider}/${a.model} · ${a.status}`,
-      category: 'Agent',
-      href: '/dashboard/agents',
-    }));
-    return [...navEntries, ...dealEntries, ...empEntries, ...invEntries, ...agentEntries];
-  }, [employees, deals, invoices, agents]);
+    return [...navEntries, ...liveEntries];
+  }, [liveEntries]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -96,7 +137,7 @@ export function GlobalSearchModal() {
       open={searchOpen}
       onClose={() => setSearchOpen(false)}
       title="Global Command Search"
-      description="Jump to any TECH AURA module, employee, deal, invoice, or AI agent."
+      description="Jump to any TECH AURA module or persisted workspace record."
       className="max-w-xl"
     >
       <div className="space-y-4">
@@ -106,7 +147,7 @@ export function GlobalSearchModal() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type module name, Northstar, Maya, INV-2054..."
+            placeholder="Search modules, employees, deals, invoices..."
             className="pl-9"
           />
         </div>

@@ -18,10 +18,23 @@ class ProviderConfigurationError(RuntimeError):
     """Raised when an AI provider is selected without required runtime configuration."""
 
 
+class ProviderTimeoutError(TimeoutError):
+    """Raised when an AI provider call exceeds configured timeout_seconds."""
+
+
 class AIMessage(BaseModel):
     role: Literal["system", "user", "assistant", "tool"]
     content: str = Field(min_length=1)
     name: str | None = None
+
+
+class ModelConfig(BaseModel):
+    provider: AIProviderId = AIProviderId.MOCK
+    model: str | None = None
+    temperature: float = Field(default=0.2, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=1024, ge=1, le=32768)
+    timeout_seconds: float = Field(default=20.0, ge=0.1, le=120.0)
+    max_retries: int = Field(default=2, ge=0, le=5)
 
 
 class ModelRequest(BaseModel):
@@ -31,6 +44,8 @@ class ModelRequest(BaseModel):
     messages: list[AIMessage] = Field(min_length=1)
     temperature: float = Field(default=0.2, ge=0.0, le=2.0)
     max_tokens: int = Field(default=1024, ge=1, le=32768)
+    timeout_seconds: float = Field(default=20.0, ge=0.1, le=120.0)
+    max_retries: int = Field(default=2, ge=0, le=5)
     correlation_id: str | None = None
 
 
@@ -38,6 +53,7 @@ class AIUsageMetrics(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
+    estimated_cost_usd: float = 0.0
 
 
 class ModelResponse(BaseModel):
@@ -46,6 +62,7 @@ class ModelResponse(BaseModel):
     content: str
     usage: AIUsageMetrics = Field(default_factory=AIUsageMetrics)
     latency_ms: int = 0
+    attempts: int = 1
 
 
 class ModelProvider(ABC):
